@@ -24,16 +24,23 @@
         file = ./rust-toolchain.toml;
         sha256 = "sha256-tbL3Qf42g3lOjdr//gz5ZcOdLkLHZGXIPgGiLuThA1s=";
       };
+
+      buildInputs = with pkgs; [
+        wayland
+        libxkbcommon
+      ];
+      nativeBuildInputs = with pkgs; [
+        alejandra
+        rust-analyzer
+        wasm-pack
+        rust-toolchain
+      ];
     in {
       defaultPackage = naersk'.buildPackage {src = ./.;};
 
       devShell = pkgs.mkShell {
-        nativeBuildInputs = with pkgs; [
-          alejandra
-          rust-analyzer
-          wasm-pack
-          rust-toolchain
-        ];
+        inherit nativeBuildInputs buildInputs;
+        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
       };
     });
 }

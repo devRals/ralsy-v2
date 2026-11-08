@@ -3,7 +3,7 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     event::*,
-    event_loop::{ActiveEventLoop, EventLoop},
+    event_loop::EventLoop,
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
@@ -11,20 +11,18 @@ use winit::{
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
-use winit::platform::web::EventLoopExtWebSys;
+use winit::{event_loop::EventLoopProxy, platform::web::EventLoopExtWebSys};
 
-struct State {
+pub struct State {
     window: Arc<Window>,
 }
 
 impl State {
-    pub async fn new(window: Arc<Window>) -> State {
-        State { window }
+    pub async fn new(window: Arc<Window>) -> anyhow::Result<State> {
+        Ok(State { window })
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {
-        todo!("Todo Resizing {width} {height}")
-    }
+    pub fn resize(&mut self, width: u32, height: u32) {}
 
     pub fn render(&mut self) {
         self.window.request_redraw();
@@ -47,7 +45,7 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
+impl ApplicationHandler<State> for App {
     fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
         #[allow(unused_mut)]
         let mut window_attributes = Window::default_attributes();
@@ -67,7 +65,7 @@ impl ApplicationHandler for App {
 
         let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
 
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(not(target_arch = "wasm32"))]
         {
             self.state = Some(pollster::block_on(State::new(window)).unwrap());
         }
@@ -80,15 +78,15 @@ impl ApplicationHandler for App {
                         .send_event(
                             State::new(window)
                                 .await
-                                .except("Unable to create canvas!!!")
+                                .expect("Unable to create canvas!!!")
                         )
                         .is_ok())
-                })
+                });
             }
         }
     }
 
-    fn user_event(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop, state: ()) {
+    fn user_event(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop, mut event: State) {
         #[cfg(target_arch = "wasm32")]
         {
             event.window.request_redraw();
@@ -146,8 +144,8 @@ pub fn run() -> anyhow::Result<()> {
     let event_loop = EventLoop::with_user_event().build()?;
     #[cfg(target_arch = "wasm32")]
     {
-        let mut app = App::new(&event_loop);
-        event_loop.spawn_app(&mut app);
+        let app = App::new(&event_loop);
+        event_loop.spawn_app(app);
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -159,6 +157,7 @@ pub fn run() -> anyhow::Result<()> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(start)]
 pub fn run_web() -> Result<(), wasm_bindgen::JsValue> {
     console_error_panic_hook::set_once();
     run().unwrap_throw();
