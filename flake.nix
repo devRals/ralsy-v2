@@ -28,6 +28,8 @@
       buildInputs = with pkgs; [
         wayland
         libxkbcommon
+        vulkan-loader
+        libglvnd
       ];
       nativeBuildInputs = with pkgs; [
         alejandra

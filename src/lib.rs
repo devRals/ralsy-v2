@@ -3,7 +3,7 @@ use std::sync::Arc;
 use winit::{
     application::ApplicationHandler,
     event::*,
-    event_loop::EventLoop,
+    event_loop::{ActiveEventLoop, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
@@ -14,18 +14,170 @@ use wasm_bindgen::prelude::*;
 use winit::{event_loop::EventLoopProxy, platform::web::EventLoopExtWebSys};
 
 pub struct State {
+    surface: wgpu::Surface<'static>,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    config: wgpu::SurfaceConfiguration,
+    is_surface_configured: bool,
     window: Arc<Window>,
 }
 
 impl State {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<State> {
-        Ok(State { window })
+        let size = window.inner_size();
+
+        let instance_descriptor = wgpu::InstanceDescriptor {
+            #[cfg(not(target_arch = "wasm32"))]
+            backends: wgpu::Backends::all(),
+            #[cfg(target_arch = "wasm32")]
+            backends: wgpu::Backends::BROWSER_WEBGPU,
+
+            flags: wgpu::InstanceFlags::debugging(),
+
+            memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
+
+            backend_options: wgpu::BackendOptions::default(),
+            display: None,
+        };
+        let instance = wgpu::Instance::new(instance_descriptor);
+
+        let surface = instance.create_surface(window.clone())?;
+
+        let adapter_options = wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+            apply_limit_buckets: true,
+        };
+        let adapter = instance.request_adapter(&adapter_options).await?;
+
+        let device_descriptor = wgpu::DeviceDescriptor {
+            label: Some("Device"),
+            required_features: wgpu::Features::empty(),
+            experimental_features: wgpu::ExperimentalFeatures::disabled(),
+            required_limits: wgpu::Limits::default(),
+            memory_hints: wgpu::MemoryHints::default(),
+            trace: wgpu::Trace::Off,
+        };
+        let (device, queue) = adapter.request_device(&device_descriptor).await?;
+
+        let surface_caps = surface.get_capabilities(&adapter);
+        let surface_format = surface_caps
+            .formats
+            .iter()
+            .find(|f| f.is_srgb())
+            .copied()
+            .unwrap_or(surface_caps.formats[0]);
+
+        let config = wgpu::SurfaceConfiguration {
+            width: size.width,
+            height: size.height,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format: surface_format,
+            present_mode: surface_caps.present_modes[0],
+            alpha_mode: surface_caps.alpha_modes[0],
+            view_formats: Vec::new(),
+            desired_maximum_frame_latency: 2,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+        };
+
+        Ok(State {
+            window,
+            surface,
+            device,
+            queue,
+            config,
+            is_surface_configured: false,
+        })
     }
 
-    pub fn resize(&mut self, width: u32, height: u32) {}
+    pub fn resize(&mut self, (w, h): (u32, u32)) {
+        if w > 0 && h > 0 {
+            const MAX_DIM_SIZE: u32 = 2048;
+            self.config.width = w.min(MAX_DIM_SIZE);
+            self.config.height = h.min(MAX_DIM_SIZE);
 
-    pub fn render(&mut self) {
+            self.surface.configure(&self.device, &self.config);
+
+            self.is_surface_configured = true;
+        }
+    }
+
+    fn handle_key(&self, event_loop: &ActiveEventLoop, key_code: KeyCode) {
+        match key_code {
+            KeyCode::Escape => event_loop.exit(),
+            _ => {}
+        }
+    }
+
+    fn update(&mut self) {}
+
+    pub fn render(&mut self) -> anyhow::Result<()> {
         self.window.request_redraw();
+
+        if !self.is_surface_configured {
+            return Ok(());
+        }
+
+        let current_texture = self.surface.get_current_texture();
+        let output = match current_texture {
+            wgpu::CurrentSurfaceTexture::Success(surface_texture) => surface_texture,
+            wgpu::CurrentSurfaceTexture::Suboptimal(surface_texture) => surface_texture,
+
+            wgpu::CurrentSurfaceTexture::Timeout
+            | wgpu::CurrentSurfaceTexture::Validation
+            | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(());
+            }
+
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(&self.device, &self.config);
+                return Ok(());
+            }
+
+            wgpu::CurrentSurfaceTexture::Lost => {
+                anyhow::bail!("Lost Device");
+            }
+        };
+
+        let view = output
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("Render encoder"),
+            });
+
+        let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Render pass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.1,
+                        g: 0.2,
+                        b: 0.5,
+                        a: 1.0,
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            multiview_mask: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            depth_stencil_attachment: None,
+        });
+
+        drop(render_pass);
+
+        self.queue.submit([encoder.finish()]);
+        self.queue.present(output);
+
+        Ok(())
     }
 }
 
@@ -86,17 +238,17 @@ impl ApplicationHandler<State> for App {
         }
     }
 
+    #[allow(unused_mut)]
     fn user_event(&mut self, _event_loop: &winit::event_loop::ActiveEventLoop, mut event: State) {
         #[cfg(target_arch = "wasm32")]
         {
             event.window.request_redraw();
-            event.resize(
+            event.resize((
                 event.window.inner_size().width,
                 event.window.inner_size().height,
-            );
-
-            self.state = Some(event)
+            ));
         }
+        self.state = Some(event)
     }
 
     fn window_event(
@@ -111,8 +263,14 @@ impl ApplicationHandler<State> for App {
 
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(new_size) => state.resize(new_size.width, new_size.height),
-            WindowEvent::RedrawRequested => state.render(),
+            WindowEvent::Resized(new_size) => state.resize((new_size.width, new_size.height)),
+            WindowEvent::RedrawRequested => {
+                state.update();
+                if let Err(render_error) = state.render() {
+                    log::error!("{render_error}");
+                    event_loop.exit()
+                }
+            }
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
@@ -122,7 +280,7 @@ impl ApplicationHandler<State> for App {
                     },
                 ..
             } => match (code, key_state.is_pressed()) {
-                (KeyCode::Escape, true) => event_loop.exit(),
+                (key_code, true) => state.handle_key(event_loop, key_code),
                 _ => {}
             },
 
