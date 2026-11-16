@@ -26,6 +26,7 @@
       };
 
       buildInputs = with pkgs; [
+        # WARN: Added only dependencies can run on devRals's device
         wayland
         libxkbcommon
         vulkan-loader
@@ -33,6 +34,7 @@
       ];
       nativeBuildInputs = with pkgs; [
         alejandra
+        wgsl-analyzer
         rust-analyzer
         wasm-pack
         rust-toolchain
