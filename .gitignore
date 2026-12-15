@@ -7,4 +7,11 @@ result-*
 # Misc
 .direnv
 
+# THE BLACK HOLE!!
+node_modules
+
+# WASM Builds
 pkg
+
+# Vite Deps
+.vite

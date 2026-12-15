@@ -1,0 +1,19 @@
+{
+  "name": "ralsy-v2",
+  "type": "module",
+  "version": "1.0.0",
+  "files": [
+    "./pkg/ralsy_v2_bg.wasm",
+    "./pkg/"ralsy_v2.js",
+    "./pkg/"ralsy_v2_bg.js",
+    "./pkg/"ralsy_v2.d.ts"
+  ],
+  "main": "./pkg/"ralsy_v2.js",
+  "types": "./pkg/"ralsy_v2.d.ts",
+  "scripts": {
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  }
+}

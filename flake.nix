@@ -22,7 +22,7 @@
       naersk' = pkgs.callPackage naersk {};
       rust-toolchain = fenix.packages.${system}.fromToolchainFile {
         file = ./rust-toolchain.toml;
-        sha256 = "sha256-tbL3Qf42g3lOjdr//gz5ZcOdLkLHZGXIPgGiLuThA1s=";
+        sha256 = "sha256-03GgftrzpyK+NMd15fp9oF19r816OaKPbAEKBXLJf3o=";
       };
 
       buildInputs = with pkgs; [
@@ -36,14 +36,20 @@
         alejandra
         wgsl-analyzer
         rust-analyzer
+        pnpm
+        nodejs
         wasm-pack
         rust-toolchain
+      ];
+      packages = with pkgs; [
+        # WDYM IS NO LONGER SUPPORTED FOR NEVER VERSIONS!?
+        #   vitejs
       ];
     in {
       defaultPackage = naersk'.buildPackage {src = ./.;};
 
       devShell = pkgs.mkShell {
-        inherit nativeBuildInputs buildInputs;
+        inherit nativeBuildInputs buildInputs packages;
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
       };
     });
