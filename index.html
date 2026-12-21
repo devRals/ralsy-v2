@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="">
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>wgpu or whatever</title>
+		<style>
+			* {
+				margin:  0;
+				padding:  0;
+			}
+			
+			#canvas {
+				border: none;
+				width: 100vw;
+				height: 100vh;
+			}
+		</style>
+	</head>
+	<body>
+		<canvas id="canvas"></canvas>
+
+		<script type="module">
+			import { run_web } from "./pkg/ralsy_v2.js"
+			run_web()
+		</script>
+	</body>
+</html>

@@ -1,3 +1,10 @@
+struct CameraUniform {
+    view: mat4x4<f32>,
+    proj: mat4x4<f32>,
+};
+@group(1) @binding(0) // 1.
+var<uniform> camera: CameraUniform;
+
 struct VertexInput {
     @location(0) position: vec3<f32>,
     @location(1) uv: vec2<f32>}
@@ -12,7 +19,7 @@ fn vs_main(
     @builtin(vertex_index) in_vertex_index: u32,
 ) -> VertexOutput {
     var out: VertexOutput;
-    out.clip_position = vec4(in.position, 1.0);
+    out.clip_position = camera.proj * camera.view * vec4(in.position, 1.0);
     out.uv = in.uv;
     return out;
 }

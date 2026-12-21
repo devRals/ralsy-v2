@@ -38,6 +38,7 @@ impl Texture {
             size,
             mip_level_count: 1,
             sample_count: 1,
+            texture_binding_view_dimension: None,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8UnormSrgb,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
