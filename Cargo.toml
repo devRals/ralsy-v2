@@ -16,7 +16,7 @@ wgpu = "31.0.1"
 pollster = "1.0.1"
 bytemuck = "1.25.2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
-rals-math = { version = "0.1.4", features = ["std", "cam", "quaternion", "bytemuck"] }
+rals-math = { version = "0.1.5", features = ["std", "cam", "quaternion", "bytemuck", "transform"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1.7"
