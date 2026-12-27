@@ -1,42 +1,74 @@
-use rals_math::prelude::*;
-use ralsy_v2::state::StandardState;
-use std::{sync::Arc, time::Instant};
+use ralsy_v2::{camera::PerspectiveCamera, renderer::Renderer, scene::Scene, state::State};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use winit::{
-    application::ApplicationHandler, event::WindowEvent, event_loop::EventLoop,
-    keyboard::PhysicalKey, window::WindowAttributes,
+    application::ApplicationHandler,
+    dpi::PhysicalSize,
+    event::WindowEvent,
+    event_loop::EventLoop,
+    keyboard::{KeyCode, PhysicalKey},
+    window::WindowAttributes,
 };
 
-struct MyApp {
-    state: Option<StandardState>,
+struct App {
     last_render_time: Instant,
-    last_cursor_pos: (f32, f32),
+    renderer: Option<Renderer>,
+    camera: PerspectiveCamera<f32>,
+    scene: Scene,
 }
 
-impl MyApp {
+impl App {
     fn new() -> Self {
-        MyApp {
-            state: None,
+        App {
             last_render_time: Instant::now(),
-            last_cursor_pos: (0.0, 0.0),
+            renderer: None,
+            scene: Scene::new(),
+            camera: PerspectiveCamera::new(800.0 / 600.0, 90.0_f32.to_radians(), 0.1, 500.0),
         }
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
-        if let Some(state) = &mut self.state {
-            state.resize((width, height));
+    fn resize(&mut self, dim: PhysicalSize<u32>) {
+        if let Some(renderer) = &mut self.renderer {
+            renderer.resize(dim);
         }
+    }
+
+    fn init(&mut self) {
+        let Some(_renderer) = &mut self.renderer else {
+            return;
+        };
+    }
+
+    fn update(&mut self, _dt: Duration) {
+        // Handle your scene updates here...
+    }
+
+    fn draw(&self) {
+        let Some(renderer) = &self.renderer else {
+            return;
+        };
+
+        renderer.render(&self.scene, &self.camera)
+    }
+
+    fn handle_key(&self, _key_code: KeyCode) {
+        // Handle your keyboard events here...
     }
 }
 
-impl ApplicationHandler<StandardState> for MyApp {
+impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
         let window = Arc::new(
             event_loop
                 .create_window(WindowAttributes::default())
                 .unwrap(),
         );
-        let state_fut = StandardState::new(window.clone());
-        self.state = Some(pollster::block_on(state_fut).unwrap());
+        let state = pollster::block_on(State::new(window.clone())).unwrap();
+        self.renderer = Some(Renderer::new(state));
+
+        self.init();
     }
 
     fn window_event(
@@ -45,51 +77,33 @@ impl ApplicationHandler<StandardState> for MyApp {
         _window_id: winit::window::WindowId,
         event: winit::event::WindowEvent,
     ) {
-        let Some(state) = &mut self.state else {
-            return;
-        };
-
         match event {
-            WindowEvent::Resized(dim) => self.resize(dim.width, dim.height),
+            WindowEvent::Resized(dim) => self.resize(dim),
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => {
                 let now = Instant::now();
                 let dt = now - self.last_render_time;
                 self.last_render_time = now;
-                state.update(dt);
-                if let Err(render_err) = state.render() {
-                    panic!("{render_err}")
-                }
+                self.update(dt);
+                self.draw();
             }
             WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(key_code) = event.physical_key {
-                    state.handle_key(event_loop, key_code, event.state.is_pressed())
+                if let PhysicalKey::Code(key_code) = event.physical_key
+                    && event.state.is_pressed()
+                {
+                    self.handle_key(key_code);
                 }
-            }
-            WindowEvent::CursorMoved {
-                device_id: _,
-                position,
-            } => {
-                let (dx, dy) = (
-                    position.x as f32 - self.last_cursor_pos.0,
-                    position.y as f32 - self.last_cursor_pos.1,
-                );
-                state.camera_controller.update_mouse(dx, dy);
             }
             _ => {}
         }
     }
 }
 
-impl ralsy_v2::application::App for MyApp {
-    const DEFAULT_CLEAR_COLOR: rals_math::prelude::FVector4 = Vector4::new(0.0, 0.0, 0.0, 0.0);
-}
-
 fn main() -> anyhow::Result<()> {
     env_logger::init();
 
     let event_loop = EventLoop::with_user_event().build()?;
-    let mut app = MyApp::new();
+    let mut app = App::new();
 
     event_loop.run_app(&mut app)?;
     Ok(())
