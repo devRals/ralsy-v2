@@ -33,9 +33,6 @@
         nativeBuildInputs = with pkgs; [
           alejandra
           wgsl-analyzer
-          pnpm
-          nodejs
-          wasm-pack
           rust-toolchain
         ];
       in

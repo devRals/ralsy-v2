@@ -1,7 +1,21 @@
 use rals_math::transform::Transform;
 
+use crate::renderer::Draw;
+
 pub struct Actor {
     pub transform: Transform<f32>,
+}
+
+impl Draw for Actor {
+    fn draw(
+        &self,
+        mut frame: crate::context::Frame,
+    ) -> (wgpu::CommandBuffer, wgpu::SurfaceTexture) {
+        let pass = frame.begin_render_pass(wgpu::Color::BLACK);
+
+        drop(pass);
+        frame.finish()
+    }
 }
 
 #[derive(Default)]

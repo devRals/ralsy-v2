@@ -1,4 +1,9 @@
-use ralsy_v2::{camera::PerspectiveCamera, renderer::Renderer, scene::Scene, state::State};
+use ralsy_v2::{
+    camera::PerspectiveCamera,
+    context::{GraphicsContext, RenderError},
+    renderer::Renderer,
+    scene::{Actor, Scene},
+};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -9,7 +14,7 @@ use winit::{
     event::WindowEvent,
     event_loop::EventLoop,
     keyboard::{KeyCode, PhysicalKey},
-    window::WindowAttributes,
+    window::{Window, WindowAttributes},
 };
 
 struct App {
@@ -17,6 +22,7 @@ struct App {
     renderer: Option<Renderer>,
     camera: PerspectiveCamera<f32>,
     scene: Scene,
+    window: Option<Arc<Window>>,
 }
 
 impl App {
@@ -24,6 +30,7 @@ impl App {
         App {
             last_render_time: Instant::now(),
             renderer: None,
+            window: None,
             scene: Scene::new(),
             camera: PerspectiveCamera::new(800.0 / 600.0, 90.0_f32.to_radians(), 0.1, 500.0),
         }
@@ -39,15 +46,19 @@ impl App {
         let Some(_renderer) = &mut self.renderer else {
             return;
         };
+
+        self.scene.add_actor(Actor {
+            transform: rals_math::transform::Transform::default(),
+        });
     }
 
     fn update(&mut self, _dt: Duration) {
         // Handle your scene updates here...
     }
 
-    fn draw(&self) {
+    fn draw(&self) -> Result<(), RenderError> {
         let Some(renderer) = &self.renderer else {
-            return;
+            return Err(RenderError::SurfaceIsNotConfigured);
         };
 
         renderer.render(&self.scene, &self.camera)
@@ -65,8 +76,9 @@ impl ApplicationHandler for App {
                 .create_window(WindowAttributes::default())
                 .unwrap(),
         );
-        let state = pollster::block_on(State::new(window.clone())).unwrap();
-        self.renderer = Some(Renderer::new(state));
+        let context = pollster::block_on(GraphicsContext::new(window.clone())).unwrap();
+        self.renderer = Some(Renderer::new(context));
+        self.window = Some(window);
 
         self.init();
     }
@@ -85,7 +97,10 @@ impl ApplicationHandler for App {
                 let dt = now - self.last_render_time;
                 self.last_render_time = now;
                 self.update(dt);
-                self.draw();
+                if let Err(err) = self.draw() {
+                    panic!("{err}")
+                }
+                self.window.as_ref().unwrap().request_redraw();
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key_code) = event.physical_key
@@ -102,7 +117,7 @@ impl ApplicationHandler for App {
 fn main() -> anyhow::Result<()> {
     env_logger::init();
 
-    let event_loop = EventLoop::with_user_event().build()?;
+    let event_loop = EventLoop::new()?;
     let mut app = App::new();
 
     event_loop.run_app(&mut app)?;
