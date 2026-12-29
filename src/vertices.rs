@@ -4,8 +4,8 @@ use rals_math::vectors::{FVector2, FVector3};
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, PartialOrd, Pod, Zeroable)]
 pub struct Vertex {
-    pub position: FVector3,
-    pub tex_coords: FVector2,
+    pub pos: FVector3,
+    pub uv: FVector2,
 }
 
 impl Vertex {
@@ -16,12 +16,12 @@ impl Vertex {
             attributes: &[
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Float32x3,
-                    offset: core::mem::offset_of!(Vertex, position) as u64,
+                    offset: core::mem::offset_of!(Vertex, pos) as u64,
                     shader_location: 0,
                 },
                 wgpu::VertexAttribute {
                     format: wgpu::VertexFormat::Float32x2,
-                    offset: core::mem::offset_of!(Vertex, tex_coords) as u64,
+                    offset: core::mem::offset_of!(Vertex, uv) as u64,
                     shader_location: 1,
                 },
             ],

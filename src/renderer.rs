@@ -1,49 +1,59 @@
 use rals_math::camera::Camera;
 use wgpu::{CommandBuffer, SurfaceTexture};
-use winit::dpi::PhysicalSize;
 
 use crate::{
     context::{Frame, GraphicsContext, RenderError},
-    scene::Scene,
+    resource_manager::ResourceManager,
 };
 
 pub trait Draw {
-    fn draw(&self, frame: Frame) -> (CommandBuffer, SurfaceTexture);
+    fn draw(
+        &self,
+        frame: Frame,
+        queue: &wgpu::Queue,
+        resouce_manager: &ResourceManager,
+    ) -> (CommandBuffer, SurfaceTexture);
 }
 
-pub struct Renderer {
+pub struct Renderer<C: Camera<Scalar = f32>> {
     context: GraphicsContext,
+    resource_manager: ResourceManager,
+    pub camera: C,
 }
 
-impl Renderer {
-    pub const fn new(context: GraphicsContext) -> Renderer {
-        Renderer { context }
+impl<C: Camera<Scalar = f32>> Renderer<C> {
+    pub fn new(context: GraphicsContext, camera: C) -> Renderer<C> {
+        let resource_manager = ResourceManager::new(&context, &camera);
+        Renderer {
+            resource_manager,
+            context,
+            camera,
+        }
     }
 
-    pub fn resize(&mut self, dim: PhysicalSize<u32>) {
+    pub fn resize(&mut self, dim: (u32, u32)) {
         self.context.resize(dim);
     }
-}
 
-impl Renderer {
-    pub fn render(
-        &self,
-        scene: &Scene,
-        camera: &impl Camera<Scalar = f32>,
-    ) -> Result<(), RenderError> {
-        let _view_matrix = camera.view_matrix();
-        let _proj_matrix = camera.projection_matrix();
+    pub fn render(&self, drawable: &impl Draw) -> Result<(), RenderError> {
+        let camera_buffer = &self.resource_manager.defaults.camera_resources.buffer;
+        let camera = &self.camera;
+        let (view_matrix, projection_matrix) = (camera.view_matrix(), camera.projection_matrix());
+        self.context.queue().write_buffer(
+            camera_buffer,
+            0,
+            bytemuck::cast_slice(&[view_matrix, projection_matrix]),
+        );
 
-        for actor in &scene.actors {
-            let frame = match self.context.aquire_frame()? {
-                Some(f) => f,
-                None => continue,
-            };
+        let frame = match self.context.aquire_frame()? {
+            Some(frame) => frame,
+            None => return Ok(()),
+        };
 
-            let draw_command = actor.draw(frame);
-
-            self.context.render(draw_command)?
-        }
+        let queue = self.context.queue();
+        let resource_manager = &self.resource_manager;
+        let draw_command = drawable.draw(frame, queue, resource_manager);
+        self.context.render(draw_command)?;
 
         Ok(())
     }

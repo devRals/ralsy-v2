@@ -1,12 +1,11 @@
 use core::{error::Error, fmt::Display};
 
 use wgpu::*;
-use winit::dpi::PhysicalSize;
 
 pub struct GraphicsContext {
     device: Device,
     queue: Queue,
-    config: SurfaceConfiguration,
+    pub(crate) config: SurfaceConfiguration,
     surface: Surface<'static>,
     is_surface_configured: bool,
 }
@@ -154,6 +153,18 @@ impl GraphicsContext {
         })
     }
 
+    pub fn device(&self) -> &Device {
+        &self.device
+    }
+
+    pub fn queue(&self) -> &Queue {
+        &self.queue
+    }
+
+    pub fn surface(&self) -> &Surface<'_> {
+        &self.surface
+    }
+
     pub async fn with_custom_settings<'a, 'b>(
         surface_target: impl Into<SurfaceTarget<'static>>,
         settings: GraphicContextOptions<'a, 'b>,
@@ -185,14 +196,14 @@ impl GraphicsContext {
         })
     }
 
-    pub fn resize(&mut self, dim: PhysicalSize<u32>) {
-        if dim.width == 0 || dim.height == 0 {
+    pub fn resize(&mut self, dim: (u32, u32)) {
+        if dim.0 == 0 || dim.1 == 0 {
             self.is_surface_configured = false;
             return;
         }
 
-        self.config.height = dim.height;
-        self.config.width = dim.width;
+        self.config.height = dim.1;
+        self.config.width = dim.0;
         self.surface.configure(&self.device, &self.config);
         self.is_surface_configured = true;
     }

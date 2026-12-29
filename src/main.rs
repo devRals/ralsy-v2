@@ -19,31 +19,29 @@ use winit::{
 
 struct App {
     last_render_time: Instant,
-    renderer: Option<Renderer>,
-    camera: PerspectiveCamera<f32>,
     scene: Scene,
     window: Option<Arc<Window>>,
+    renderer: Option<Renderer<PerspectiveCamera<f32>>>,
 }
 
 impl App {
     fn new() -> Self {
         App {
             last_render_time: Instant::now(),
-            renderer: None,
             window: None,
-            scene: Scene::new(),
-            camera: PerspectiveCamera::new(800.0 / 600.0, 90.0_f32.to_radians(), 0.1, 500.0),
+            renderer: None,
+            scene: Scene::new(wgpu::Color::BLACK),
         }
     }
 
     fn resize(&mut self, dim: PhysicalSize<u32>) {
         if let Some(renderer) = &mut self.renderer {
-            renderer.resize(dim);
+            renderer.resize((dim.width, dim.height));
         }
     }
 
     fn init(&mut self) {
-        let Some(_renderer) = &mut self.renderer else {
+        let Some(_cx) = &mut self.renderer else {
             return;
         };
 
@@ -61,7 +59,7 @@ impl App {
             return Err(RenderError::SurfaceIsNotConfigured);
         };
 
-        renderer.render(&self.scene, &self.camera)
+        renderer.render(&self.scene)
     }
 
     fn handle_key(&self, _key_code: KeyCode) {
@@ -76,8 +74,10 @@ impl ApplicationHandler for App {
                 .create_window(WindowAttributes::default())
                 .unwrap(),
         );
-        let context = pollster::block_on(GraphicsContext::new(window.clone())).unwrap();
-        self.renderer = Some(Renderer::new(context));
+        let graphics_context = pollster::block_on(GraphicsContext::new(window.clone())).unwrap();
+        let camera = PerspectiveCamera::new(800.0 / 600.0, 90.0f32.to_radians(), 0.1, 500.0);
+        self.renderer = Some(Renderer::new(graphics_context, camera));
+
         self.window = Some(window);
 
         self.init();
