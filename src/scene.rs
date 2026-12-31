@@ -1,47 +1,40 @@
-use rals_math::transform::Transform;
+use std::{any::Any, marker::PhantomData};
+
+use rals_math::transform::Transformation;
 
 use crate::renderer::Draw;
 
-pub struct Actor {
-    pub transform: Transform<f32>,
-}
+pub trait Actor: Draw + Transformation<Scalar = f32> + Any {}
 
-impl Actor {
-    fn draw(&self, _pass: &wgpu::RenderPass) {}
-}
+pub struct ActorHandle<A: Actor>(usize, PhantomData<A>);
 
 #[derive(Default)]
 pub struct Scene {
-    pub(crate) actors: Vec<Actor>,
-    background_color: wgpu::Color,
+    pub(crate) actors: Vec<Box<dyn Actor>>,
 }
 
 impl Scene {
-    pub const fn new(background_color: wgpu::Color) -> Scene {
-        Scene {
-            actors: Vec::new(),
-            background_color,
-        }
+    pub const fn new() -> Scene {
+        Scene { actors: Vec::new() }
     }
 
-    pub fn add_actor(&mut self, actor: impl Into<Actor>) {
-        self.actors.push(actor.into())
+    pub fn add_actor<A: Actor + 'static>(&mut self, actor: A) -> ActorHandle<A> {
+        let id = self.actors.len();
+        self.actors.push(Box::new(actor));
+        ActorHandle(id, PhantomData)
+    }
+
+    pub fn get_actor_mut<A: Actor>(&mut self, handle: ActorHandle<A>) -> Option<&mut Box<A>> {
+        let actor = self.actors.get_mut(handle.0)?;
+
+        <dyn Any>::downcast_mut(actor)
     }
 }
 
 impl Draw for Scene {
-    fn draw(
-        &self,
-        mut frame: crate::context::Frame,
-        _queue: &wgpu::Queue,
-        _resouce_manager: &crate::resource_manager::ResourceManager,
-    ) -> (wgpu::CommandBuffer, wgpu::SurfaceTexture) {
-        {
-            let pass = frame.begin_render_pass(self.background_color);
-            for actor in &self.actors {
-                actor.draw(&pass);
-            }
+    fn draw<'a>(&self, pass: &mut wgpu::RenderPass<'_>, cx: &crate::renderer::RenderContext<'a>) {
+        for actor in &self.actors {
+            actor.draw(pass, cx);
         }
-        frame.finish()
     }
 }

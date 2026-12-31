@@ -247,16 +247,15 @@ impl GraphicsContext {
         }
     }
 
-    pub fn render(
-        &self,
-        (command_buffer, output): (CommandBuffer, SurfaceTexture),
-    ) -> Result<(), RenderError> {
+    pub fn submit_frame(&self, frame: Frame) -> Result<(), RenderError> {
         if !self.is_surface_configured {
             return Ok(());
         }
 
-        self.queue.submit([command_buffer]);
-        self.queue.present(output);
+        let (render_command, output_target) = frame.finish();
+
+        self.queue.submit([render_command]);
+        self.queue.present(output_target);
         Ok(())
     }
 }

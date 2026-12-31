@@ -1,8 +1,13 @@
+use rals_math::vectors::Vector;
 use ralsy_v2::{
     camera::PerspectiveCamera,
     context::{GraphicsContext, RenderError},
+    mesh::Mesh,
     renderer::Renderer,
-    scene::{Actor, Scene},
+    resource_manager::ResourceManager,
+    scene::Scene,
+    texture::Texture,
+    vertices::Vertex,
 };
 use std::{
     sync::Arc,
@@ -22,6 +27,7 @@ struct App {
     scene: Scene,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer<PerspectiveCamera<f32>>>,
+    resource_manager: Option<ResourceManager>,
 }
 
 impl App {
@@ -30,7 +36,8 @@ impl App {
             last_render_time: Instant::now(),
             window: None,
             renderer: None,
-            scene: Scene::new(wgpu::Color::BLACK),
+            resource_manager: None,
+            scene: Scene::new(),
         }
     }
 
@@ -40,14 +47,38 @@ impl App {
         }
     }
 
-    fn init(&mut self) {
-        let Some(_cx) = &mut self.renderer else {
-            return;
+    fn init(&mut self) -> anyhow::Result<()> {
+        let Some(renderer) = &mut self.renderer else {
+            anyhow::bail!("renderer is not initialized")
         };
+        renderer.camera.transform.position = Vector::from([0.0, -2.0, 0.0]);
+        let ctx = renderer.context();
 
-        self.scene.add_actor(Actor {
-            transform: rals_math::transform::Transform::default(),
-        });
+        let my_geometry = [
+            Vertex {
+                pos: Vector::from([-1.0, -1.0, 0.0]),
+                uv: Vector::from([0.0, 0.0]),
+            },
+            Vertex {
+                pos: Vector::from([1.0, -1.0, 0.0]),
+                uv: Vector::from([1.0, 0.0]),
+            },
+            Vertex {
+                pos: Vector::from([-1.0, 1.0, 0.0]),
+                uv: Vector::from([0.0, 1.0]),
+            },
+        ];
+
+        let my_texture = Texture::open("./assets/happy-tree-C0rRZfsX.png")?;
+
+        let my_texture_material =
+            my_texture.into_material(ctx, self.resource_manager.as_ref().unwrap());
+
+        let my_mesh = Mesh::new(ctx, my_geometry, my_texture_material);
+
+        self.scene.add_actor(my_mesh);
+
+        Ok(())
     }
 
     fn update(&mut self, _dt: Duration) {
@@ -59,7 +90,9 @@ impl App {
             return Err(RenderError::SurfaceIsNotConfigured);
         };
 
-        renderer.render(&self.scene)
+        let resource_manager = self.resource_manager.as_ref().unwrap();
+
+        renderer.render(&self.scene, resource_manager)
     }
 
     fn handle_key(&self, _key_code: KeyCode) {
@@ -76,11 +109,12 @@ impl ApplicationHandler for App {
         );
         let graphics_context = pollster::block_on(GraphicsContext::new(window.clone())).unwrap();
         let camera = PerspectiveCamera::new(800.0 / 600.0, 90.0f32.to_radians(), 0.1, 500.0);
-        self.renderer = Some(Renderer::new(graphics_context, camera));
 
+        self.resource_manager = Some(ResourceManager::new(&graphics_context, &camera));
+        self.renderer = Some(Renderer::new(graphics_context, camera));
         self.window = Some(window);
 
-        self.init();
+        self.init().unwrap();
     }
 
     fn window_event(

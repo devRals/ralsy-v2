@@ -1,9 +1,10 @@
 pub mod camera;
 pub mod context;
 pub mod geometry;
+pub mod material;
+pub mod mesh;
 pub mod renderer;
 pub mod resource_manager;
 pub mod scene;
 pub mod texture;
 pub mod vertices;
-pub mod window;
