@@ -8,6 +8,8 @@ pub struct GraphicsContext {
     pub(crate) config: SurfaceConfiguration,
     surface: Surface<'static>,
     is_surface_configured: bool,
+
+    depth_view: Option<TextureView>,
 }
 
 pub mod default_state_settings {
@@ -150,6 +152,7 @@ impl GraphicsContext {
             surface,
 
             is_surface_configured: false,
+            depth_view: None,
         })
     }
 
@@ -193,6 +196,8 @@ impl GraphicsContext {
             config,
             surface,
             is_surface_configured: false,
+
+            depth_view: None,
         })
     }
 
@@ -205,6 +210,24 @@ impl GraphicsContext {
         self.config.height = dim.1;
         self.config.width = dim.0;
         self.surface.configure(&self.device, &self.config);
+
+        let depth_texture = self.device.create_texture(&TextureDescriptor {
+            label: Some("depth texture"),
+            size: Extent3d {
+                width: dim.0,
+                height: dim.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Depth32Float,
+            usage: TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        self.depth_view = Some(depth_texture.create_view(&TextureViewDescriptor::default()));
+
         self.is_surface_configured = true;
     }
 
@@ -212,6 +235,10 @@ impl GraphicsContext {
         let encoder = self
             .device
             .create_command_encoder(&CommandEncoderDescriptor { label: None });
+
+        let Some(depth_view) = self.depth_view.clone() else {
+            return Ok(None);
+        };
 
         let output = match self.get_next_output()? {
             Some(st) => st,
@@ -224,6 +251,7 @@ impl GraphicsContext {
 
         Ok(Some(Frame {
             encoder,
+            depth_view,
             output,
             view,
         }))
@@ -264,6 +292,7 @@ pub struct Frame {
     encoder: CommandEncoder,
     output: SurfaceTexture,
     view: TextureView,
+    depth_view: TextureView,
 }
 
 impl Frame {
@@ -279,7 +308,14 @@ impl Frame {
                     store: StoreOp::Store,
                 },
             })],
-            depth_stencil_attachment: None,
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: &self.depth_view,
+                depth_ops: Some(Operations {
+                    load: LoadOp::Clear(1.0),
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
             timestamp_writes: None,
             occlusion_query_set: None,
             multiview_mask: None,

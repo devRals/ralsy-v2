@@ -2077,9 +2077,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rals-math"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fffbb94f3e9cf31477e7d78b1b9782e781ee68eacd5523b1332722102dcc9f03"
+checksum = "c6a2622d6d24f03c4e1cb09634bb0b0dfa1c15da92cb2f735e8cb2135e59721b"
 dependencies = [
  "bytemuck",
  "num-traits",

@@ -8,7 +8,7 @@ struct Object {
 
 @group(0) @binding(0)
 var<uniform> camera: CameraUniform;
-@group(0) @binding(1)
+@group(1) @binding(0)
 var<uniform> object: Object;
 
 struct VertexInput {
@@ -31,13 +31,14 @@ fn vs_main(
     return out;
 }
 
-@group(1) @binding(0)
+@group(2) @binding(0)
 var t_diffuse: texture_2d<f32>;
 
-@group(1) @binding(1)
+@group(2) @binding(1)
 var s_diffuse: sampler;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return textureSample(t_diffuse, s_diffuse, in.uv);
+    //return vec4<f32>(1.0, 0.0, 1.0, 1.0);
 }

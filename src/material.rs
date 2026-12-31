@@ -1,4 +1,4 @@
-use crate::renderer::RenderContext;
+use crate::graphics::RenderContext;
 
 pub trait Material {
     fn data(&self) -> MaterialData;
@@ -20,10 +20,10 @@ impl MaterialData {
         cx: &RenderContext,
         bind_group: &wgpu::BindGroup,
     ) {
-        let pipeline = &cx.resource_manager.defaults.default_pipeline;
+        let pipeline = &cx.resource_manager.defaults.camera_resources.pipeline;
 
         pass.set_pipeline(pipeline);
-        pass.set_bind_group(1, bind_group, &[]);
+        pass.set_bind_group(2, bind_group, &[]);
     }
 }
 

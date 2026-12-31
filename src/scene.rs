@@ -2,7 +2,7 @@ use std::{any::Any, marker::PhantomData};
 
 use rals_math::transform::Transformation;
 
-use crate::renderer::Draw;
+use crate::graphics::Draw;
 
 pub trait Actor: Draw + Transformation<Scalar = f32> + Any {}
 
@@ -32,7 +32,7 @@ impl Scene {
 }
 
 impl Draw for Scene {
-    fn draw<'a>(&self, pass: &mut wgpu::RenderPass<'_>, cx: &crate::renderer::RenderContext<'a>) {
+    fn draw<'a>(&self, pass: &mut wgpu::RenderPass<'_>, cx: &crate::graphics::RenderContext<'a>) {
         for actor in &self.actors {
             actor.draw(pass, cx);
         }

@@ -2,9 +2,20 @@ use wgpu::util::DeviceExt;
 
 use crate::vertices::Vertex;
 
-pub struct GeometryData<'ver_data> {
-    pub vertecies: &'ver_data [Vertex],
-    pub indices: Option<&'ver_data [u32]>,
+pub mod shapes;
+
+pub struct GeometryData {
+    pub vertecies: Box<[Vertex]>,
+    pub indices: Option<Box<[u32]>>,
+}
+
+impl GeometryData {
+    pub fn new(vertecies: &[Vertex], indices: Option<&[u32]>) -> GeometryData {
+        GeometryData {
+            vertecies: Box::from(vertecies),
+            indices: indices.map(Box::from),
+        }
+    }
 }
 
 pub struct GeometryBufferData {
@@ -14,18 +25,18 @@ pub struct GeometryBufferData {
 }
 
 pub trait Geometry {
-    fn data(&self) -> GeometryData<'_>;
+    fn data(&self) -> GeometryData;
 
     fn buffer_data(&self, device: &wgpu::Device) -> GeometryBufferData {
         let data = self.data();
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bytemuck::cast_slice(data.vertecies),
+            contents: bytemuck::cast_slice(&data.vertecies),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::VERTEX,
         });
 
-        let index_buffer = data.indices.map(|indices| {
+        let index_buffer = data.indices.as_ref().map(|indices| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: None,
                 contents: bytemuck::cast_slice(indices),
@@ -45,9 +56,9 @@ pub trait Geometry {
 }
 
 impl<const N: usize> Geometry for [Vertex; N] {
-    fn data(&self) -> GeometryData<'_> {
+    fn data(&self) -> GeometryData {
         GeometryData {
-            vertecies: self,
+            vertecies: Box::new(*self),
             indices: None,
         }
     }
